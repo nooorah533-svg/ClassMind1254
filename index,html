@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>تطبيق مسابقة التحصيلي - مجمع السحن</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --primary: #059669;
+            --secondary: #fbbf24;
+            --bg-app: #f1f5f9;
+        }
+        body {
+            font-family: 'Tajawal', sans-serif;
+            background-color: var(--bg-app);
+            padding-bottom: 80px;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none;
+        }
+        .app-header {
+            background: linear-gradient(135deg, #064e3b 0%, #059669 100%);
+            border-bottom-left-radius: 2.5rem;
+            border-bottom-right-radius: 2.5rem;
+        }
+        .bottom-nav {
+            box-shadow: 0 -4px 10px rgba(0,0,0,0.05);
+            background: rgba(255, 255, 255, 0.9);
+            backdrop-filter: blur(10px);
+        }
+        .nav-item.active {
+            color: var(--primary);
+        }
+        .nav-item.active svg {
+            transform: scale(1.1);
+            fill: var(--primary);
+        }
+        .card-mobile {
+            background: white;
+            border-radius: 1.25rem;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.04);
+            transition: all 0.2s;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        
+        @keyframes slideUp {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        .modal-animate { animation: slideUp 0.3s ease-out; }
+    </style>
+</head>
+<body>
+
+    <header class="app-header text-white p-6 pt-10 pb-12 shadow-lg">
+        <div class="flex justify-between items-start mb-4">
+            <div>
+                <p class="text-xs opacity-80">مجمع السحن التعليمي</p>
+                <h1 class="text-2xl font-extrabold text-yellow-300">مسابقة التحصيلي</h1>
+            </div>
+            <div class="text-left">
+                <span class="bg-white/20 px-3 py-1 rounded-full text-[10px] backdrop-blur-sm">2024 / 2025</span>
+            </div>
+        </div>
+        <div class="flex items-center gap-3 mt-4 overflow-x-auto no-scrollbar py-2">
+            <div class="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 flex-shrink-0 text-center">
+                <p class="text-[10px] opacity-70">مديرة المجمع</p>
+                <p class="text-xs font-bold">هله النفيعي</p>
+            </div>
+            <div class="bg-white/10 px-4 py-2 rounded-2xl border border-white/10 flex-shrink-0 text-center">
+                <p class="text-[10px] opacity-70">المبادرة</p>
+                <p class="text-xs font-bold">نوره المالكي & مشاعل الشريف</p>
+            </div>
+        </div>
+    </header>
+
+    <main class="px-4 -mt-6">
+        <div id="view-dashboard" class="space-y-4">
+            <div class="flex gap-3 overflow-x-auto no-scrollbar py-2">
+                <div class="card-mobile p-4 min-w-[140px] border-b-4 border-emerald-500">
+                    <p class="text-gray-400 text-[10px] mb-1">إجمالي الطالبات</p>
+                    <p id="stat-total-students" class="text-2xl font-black text-emerald-800">0</p>
+                </div>
+                <div class="card-mobile p-4 min-w-[140px] border-b-4 border-blue-500">
+                    <p class="text-gray-400 text-[10px] mb-1">متوسط الدرجات</p>
+                    <p id="stat-avg-score" class="text-2xl font-black text-blue-700">0</p>
+                </div>
+                <div class="card-mobile p-4 min-w-[140px] border-b-4 border-yellow-500">
+                    <p class="text-gray-400 text-[10px] mb-1">المتصدرة الحالية</p>
+                    <p id="stat-top-student" class="text-xs font-black text-yellow-700 truncate">---</p>
+                </div>
+            </div>
+
+            <div class="card-mobile p-5">
+                <h4 class="font-bold text-gray-700 mb-4 flex items-center gap-2">تحليل الأداء الأسبوعي</h4>
+                <canvas id="performanceChart" height="200"></canvas>
+            </div>
+
+            <div class="card-mobile p-5">
+                <h4 class="font-bold text-gray-700 mb-4 flex items-center gap-2">لوحة الشرف (أفضل 5)</h4>
+                <div id="leaderboard" class="space-y-3"></div>
+            </div>
+        </div>
+
+        <div id="view-students" class="hidden space-y-4">
+            <div class="flex justify-between items-center px-1">
+                <h3 class="font-bold text-gray-800 text-lg">سجل الدرجات</h3>
+                <span class="text-[10px] text-gray-400">انقر للتعديل أو استخدم أيقونة الحذف</span>
+            </div>
+            <div id="students-list-container" class="space-y-3 pb-4"></div>
+        </div>
+    </main>
+
+    <button onclick="openModal()" class="fixed bottom-24 left-6 bg-emerald-600 text-white w-14 h-14 rounded-full flex items-center justify-center text-3xl z-40 shadow-2xl active:scale-95 transition-transform">+</button>
+
+    <nav class="bottom-nav fixed bottom-0 left-0 right-0 h-20 flex justify-around items-center px-6 z-50 rounded-t-[2rem]">
+        <button onclick="switchTab('dashboard')" id="nav-dashboard" class="nav-item flex flex-col items-center gap-1 active">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+            <span class="text-[10px] font-bold">الرئيسية</span>
+        </button>
+        <button onclick="switchTab('students')" id="nav-students" class="nav-item flex flex-col items-center gap-1 text-gray-400">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+            <span class="text-[10px] font-bold">الطالبات</span>
+        </button>
+    </nav>
+
+    <div id="modal" class="fixed inset-0 bg-black/60 backdrop-blur-sm hidden z-[100] flex items-end">
+        <div class="bg-white w-full rounded-t-[2.5rem] p-8 modal-animate max-h-[90vh] overflow-y-auto">
+            <div class="w-12 h-1.5 bg-gray-200 rounded-full mx-auto mb-6"></div>
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-xl font-bold text-gray-800" id="modal-title">بيانات الطالبة</h2>
+                <button onclick="closeModal()" class="text-gray-400 bg-gray-100 p-2 rounded-full">&times;</button>
+            </div>
+            <form id="student-form" class="space-y-6">
+                <input type="hidden" id="edit-id">
+                <div>
+                    <label class="block text-sm font-bold text-gray-600 mb-2">الاسم الكامل</label>
+                    <input type="text" id="name" required class="w-full bg-gray-50 rounded-2xl p-4 border-none outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="number" id="w1" class="bg-gray-50 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-500" placeholder="أسبوع 1">
+                    <input type="number" id="w2" class="bg-gray-50 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-500" placeholder="أسبوع 2">
+                    <input type="number" id="w3" class="bg-gray-50 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-500" placeholder="أسبوع 3">
+                    <input type="number" id="w4" class="bg-gray-50 rounded-xl p-3 outline-none focus:ring-2 focus:ring-emerald-500" placeholder="أسبوع 4">
+                </div>
+                <button type="submit" class="w-full bg-emerald-600 text-white py-4 rounded-2xl font-bold shadow-lg">حفظ البيانات</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const STORAGE_KEY = 'tahsili_competition_data';
+        let students = JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+        let performanceChart = null;
+
+        function switchTab(tab) {
+            document.getElementById('view-dashboard').classList.toggle('hidden', tab !== 'dashboard');
+            document.getElementById('view-students').classList.toggle('hidden', tab !== 'students');
+            document.getElementById('nav-dashboard').classList.toggle('active', tab === 'dashboard');
+            document.getElementById('nav-dashboard').classList.toggle('text-gray-400', tab !== 'dashboard');
+            document.getElementById('nav-students').classList.toggle('active', tab === 'students');
+            document.getElementById('nav-students').classList.toggle('text-gray-400', tab !== 'students');
+            if(tab === 'dashboard') updateDashboard();
+            if(tab === 'students') renderMobileList();
+        }
+
+        function openModal(id = null) {
+            document.getElementById('edit-id').value = id || '';
+            if (id) {
+                const s = students.find(x => x.id == id);
+                document.getElementById('name').value = s.name;
+                document.getElementById('w1').value = s.scores[0];
+                document.getElementById('w2').value = s.scores[1];
+                document.getElementById('w3').value = s.scores[2];
+                document.getElementById('w4').value = s.scores[3];
+                document.getElementById('modal-title').innerText = "تعديل البيانات";
+            } else {
+                document.getElementById('student-form').reset();
+                document.getElementById('modal-title').innerText = "إضافة طالبة";
+            }
+            document.getElementById('modal').classList.remove('hidden');
+        }
+
+        function closeModal() { document.getElementById('modal').classList.add('hidden'); }
+
+        document.getElementById('student-form').onsubmit = (e) => {
+            e.preventDefault();
+            const id = document.getElementById('edit-id').value;
+            const data = {
+                id: id ? parseInt(id) : Date.now(),
+                name: document.getElementById('name').value,
+                scores: [
+                    parseInt(document.getElementById('w1').value) || 0,
+                    parseInt(document.getElementById('w2').value) || 0,
+                    parseInt(document.getElementById('w3').value) || 0,
+                    parseInt(document.getElementById('w4').value) || 0
+                ]
+            };
+            if(id) {
+                const idx = students.findIndex(s => s.id == id);
+                students[idx] = data;
+            } else {
+                students.push(data);
+            }
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+            closeModal();
+            updateDashboard();
+            renderMobileList();
+        };
+
+        // دالة الحذف المُصلحة
+        window.removeStudent = function(event, id) {
+            event.stopPropagation(); // منع فتح نافذة التعديل
+            if(confirm('هل أنتِ متأكدة من حذف هذه الطالبة؟')) {
+                students = students.filter(s => s.id !== id);
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+                renderMobileList();
+                updateDashboard();
+            }
+        };
+
+        function renderMobileList() {
+            const container = document.getElementById('students-list-container');
+            if (!students.length) {
+                container.innerHTML = `<div class="text-center py-10 text-gray-400">لا يوجد بيانات</div>`;
+                return;
+            }
+            container.innerHTML = students.map(s => {
+                const total = s.scores.reduce((a, b) => a + b, 0);
+                return `
+                    <div class="card-mobile p-4 flex justify-between items-center" onclick="openModal(${s.id})">
+                        <div class="flex-1">
+                            <p class="font-bold text-gray-800">${s.name}</p>
+                            <div class="flex gap-1 mt-2">
+                                ${s.scores.map(sc => `<span class="text-[10px] bg-emerald-50 px-2 py-0.5 rounded text-emerald-700 font-bold border border-emerald-100">${sc}</span>`).join('')}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-3">
+                            <div class="text-center bg-gray-50 px-3 py-1 rounded-xl">
+                                <p class="text-[9px] text-gray-400">المجموع</p>
+                                <p class="font-black text-emerald-600 text-lg">${total}</p>
+                            </div>
+                            <button onclick="removeStudent(event, ${s.id})" class="bg-red-50 text-red-500 p-2 rounded-xl active:bg-red-200">
+                                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateDashboard() {
+            document.getElementById('stat-total-students').innerText = students.length;
+            let total = 0, count = 0, weekly = [0,0,0,0];
+            students.forEach(s => s.scores.forEach((sc, i) => { total += sc; weekly[i] += sc; if(sc > 0) count++; }));
+            document.getElementById('stat-avg-score').innerText = count > 0 ? (total/count).toFixed(1) : 0;
+            const sorted = [...students].sort((a,b) => b.scores.reduce((x,y)=>x+y,0) - a.scores.reduce((x,y)=>x+y,0));
+            document.getElementById('stat-top-student').innerText = sorted[0]?.name || "---";
+
+            document.getElementById('leaderboard').innerHTML = sorted.slice(0,5).map((s,i) => `
+                <div class="flex items-center justify-between p-3 bg-gray-50 rounded-xl">
+                    <span class="font-bold text-gray-700 text-sm truncate max-w-[150px]">${i+1}. ${s.name}</span>
+                    <span class="font-black text-emerald-600">${s.scores.reduce((a,b)=>a+b,0)}</span>
+                </div>
+            `).join('');
+
+            const ctx = document.getElementById('performanceChart').getContext('2d');
+            const dataAvg = weekly.map(v => students.length > 0 ? (v/students.length).toFixed(1) : 0);
+            if(performanceChart) performanceChart.destroy();
+            performanceChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: ['أ1','أ2','أ3','أ4'],
+                    datasets: [{ data: dataAvg, borderColor: '#059669', fill: true, tension: 0.4, backgroundColor: 'rgba(5, 150, 105, 0.1)', borderWidth: 3 }]
+                },
+                options: { plugins: { legend: { display: false } }, scales: { y: { display: false }, x: { grid: { display: false } } } }
+            });
+        }
+
+        window.onload = () => { updateDashboard(); renderMobileList(); };
+    </script>
+</body>
+</html>
